@@ -1,0 +1,186 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: app-servicemesh-assetmanagement
+  labels:
+    istio-injection: enabled
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: app-admin
+  namespace: app-servicemesh-assetmanagement
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: app-admin-role
+  namespace: app-servicemesh-assetmanagement
+rules:
+- apiGroups: [""]
+  resources:
+  - namespaces
+  - endpoints
+  - services
+  - nodes
+  - nodes/proxy
+  - pods
+  - configmaps
+  verbs:
+  - list
+  - get
+  - watch
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: app-admin-role-binding
+  namespace: app-servicemesh-assetmanagement
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: app-admin-role
+subjects:
+  - kind: ServiceAccount
+    name: app-admin
+    namespace: app-servicemesh-assetmanagement
+---
+apiVersion: v1
+data:
+  .dockerconfigjson: eyJhdXRocyI6IHsiZG9ja2VyLmlvIjogeyJ1c2VybmFtZSI6ICJ1YnVudHUiLCAicGFzc3dvcmQiOiAiVWJ1bnR1MTIzNDUhIiwgImF1dGgiOiAiZFdKMWJuVjVPbk5pYVc1MWRURXlNelExSFE9PSJ9fX0=
+kind: Secret
+metadata:
+  name: harbor
+  namespace: app-servicemesh-assetmanagement
+type: kubernetes.io/dockerconfigjson
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: assetmanagement-frontend
+  namespace: app-servicemesh-assetmanagement
+  labels:
+    app: assetmanagement-frontend
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: assetmanagement-frontend
+  template:
+    metadata:
+      labels:
+        app: assetmanagement-frontend
+    spec:
+      serviceAccountName: app-admin
+      imagePullSecrets:
+      - name: harbor
+      containers:
+      - name: assetmanagement-frontend
+        image: www.gmjk.tech:8443/blockchain/app-servicemesh-assetmanagement-frontend:{TAG}
+        imagePullPolicy: Always
+        ports:
+        - containerPort: 80
+          name: http
+        livenessProbe:
+          httpGet:
+            path: /
+            port: 80
+          initialDelaySeconds: 30
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 3
+        readinessProbe:
+          httpGet:
+            path: /
+            port: 80
+          initialDelaySeconds: 10
+          periodSeconds: 5
+          timeoutSeconds: 3
+          failureThreshold: 3
+        resources:
+          requests:
+            memory: "128Mi"
+            cpu: "100m"
+          limits:
+            memory: "256Mi"
+            cpu: "200m"
+      restartPolicy: Always  
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: assetmanagement-frontend
+  namespace: app-servicemesh-assetmanagement
+  labels:
+    app: assetmanagement-frontend
+spec:
+  selector:
+    app: assetmanagement-frontend
+  ports:
+  - name: http
+    port: 81
+    targetPort: 80
+    protocol: TCP
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: assetmanagement-gateway
+  namespace: app-servicemesh-assetmanagement  # 添加 namespace
+  annotations:
+    networking.istio.io/service-type: NodePort
+spec:
+  gatewayClassName: istio
+  listeners:
+  - name: https
+    hostname: "www.gmjk.tech"
+    port: 443
+    protocol: HTTPS
+    tls:
+      mode: Terminate
+      certificateRefs:
+      - name: assetmanagement-secret
+        kind: Secret  # 明确指定 kind
+        namespace: app-servicemesh-assetmanagement  # Secret 也在同一个 namespace
+    allowedRoutes:
+      namespaces:
+        from: Same
+  - name: http
+    port: 80
+    protocol: HTTP
+    allowedRoutes:
+      namespaces:
+        from: Same
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: assetmanagement
+  namespace: app-servicemesh-assetmanagement  # 添加 namespace
+spec:
+  hostnames:
+  - "www.gmjk.tech"
+  parentRefs:
+  - name: assetmanagement-gateway
+    namespace: app-servicemesh-assetmanagement  # 引用 Gateway 时指定 namespace
+  rules:
+  - matches:
+    - path:
+        type: Exact
+        value: /productpage
+    - path:
+        type: PathPrefix
+        value: /static
+    - path:
+        type: Exact
+        value: /login
+    - path:
+        type: Exact
+        value: /logout
+    - path:
+        type: PathPrefix
+        value: /api/v1/products
+    backendRefs:
+    - name: assetmanagement-frontend
+      port: 81
+      namespace: app-servicemesh-assetmanagement  # backend service 也在同一个 namespace

@@ -1,0 +1,52 @@
+{
+  "name": "app-servicemesh-assetmanagement-front",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vue-tsc -b && vite build",
+    "build:ci": "vite build",
+    "build:test": "vue-tsc -b && vite build --mode test",
+    "build:uat": "vue-tsc -b && vite build --mode uat",
+    "build:prod": "vue-tsc -b && vite build --mode production",
+    "preview": "vite preview",
+    "normalize-swagger": "node scripts/normalize-swagger.js",
+    "clean-api": "rm -rf .cache && rm -f src/api/index.ts",
+    "yapi-to-api": "npm run clean-api && npm run normalize-swagger && swagger-typescript-api generate -p .cache/swagger-normalized.json -o ./src/api -n index.ts --axios",
+    "lint": "vue-tsc --noEmit"
+  },
+  "dependencies": {
+    "axios": "^1.13.6",
+    "clsx": "^2.1.1",
+    "jsencrypt": "^3.5.4",
+    "lucide-vue-next": "^0.577.0",
+    "otpauth": "^9.5.0",
+    "pinia": "^3.0.4",
+    "qrcode": "^1.5.4",
+    "tailwind-merge": "^3.5.0",
+    "vue": "^3.5.25",
+    "vue-i18n": "^11.3.0",
+    "vue-router": "^4.6.4"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^24.10.1",
+    "@types/qrcode": "^1.5.6",
+    "@typescript-eslint/eslint-plugin": "^8.57.0",
+    "@typescript-eslint/parser": "^8.57.0",
+    "@vitejs/plugin-vue": "^6.0.2",
+    "@vue/tsconfig": "^0.8.1",
+    "autoprefixer": "10.4.27",
+    "es-toolkit": "^1.45.1",
+    "eslint": "^10.0.3",
+    "eslint-plugin-vue": "^10.8.0",
+    "opencc-js": "1.0.5",
+    "swagger-typescript-api": "^13.3.1",
+    "postcss": "8.5.8",
+    "tailwindcss": "3.4.19",
+    "typescript": "~5.9.3",
+    "vite": "^7.3.1",
+    "vue-tsc": "^3.1.5"
+  }
+}
